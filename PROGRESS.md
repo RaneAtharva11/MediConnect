@@ -19,12 +19,12 @@ Phase 1 - Backend Foundation
 - [x] PostgreSQL database created
 - [x] Java and Maven environment setup
 
-## Pending Implementation
+## Batch checklist
 
-- [ ] Verify Maven dependencies and application configuration
-- [ ] Batch 1: User entity, enums, repository and migration
-- [ ] Batch 2: Patient profile and allergies
-- [ ] Batch 3: Doctor profile and specializations
+- [x] Local startup confirmed by project owner on port 8081
+- [x] Batch 1 - Users
+- [x] Batch 2 - Patient profiles and allergies
+- [x] Batch 3: Doctor profile and specializations
 - [ ] Batch 4: Doctor specialization mapping
 - [ ] Batch 5: Doctor availability and slots
 - [ ] Batch 6: Appointment management
@@ -37,43 +37,26 @@ Phase 1 - Backend Foundation
 - [ ] Batch 13: React frontend and API integration
 - [ ] Batch 14: Testing and deployment preparation
 
-## Database Status
-
-Database name: mediconnect
-
-Database schema: Designed but not implemented.
-
-Initial logical table count: 14.
-
-Flyway will be used to manage database migrations.
-
-## Current Implementation Status
-
-The backend folder structure has been created, but application-specific Java code has not yet been implemented.
-
-Previously discussed entity and repository code should be treated as proposed code, not completed implementation.
-
-No successful migration or application test has been confirmed.
-
-## Current Task
-
-Begin Batch 1: User Management.
-
-Files:
-
-- user/entity/Role.java
-- user/entity/AccountStatus.java
-- user/entity/User.java
-- user/repository/UserRepository.java
-- resources/db/migration/V1__create_users.sql
-
-## Next Steps
-
-Inspect the existing repository, pom.xml, application configuration, and database state before implementation.
-
-Explain the User entity, database mapping, repository, and Flyway migration before proceeding with code.
-
 ## Development History
 
-Future implementation batches, test results, architecture decisions, and unresolved issues should be recorded here.
-Again add this. 
+### 22 December 2026 - Batch 1 and 2 startup verification
+
+- Batch 1 includes User, Role, AccountStatus, UserRepository and V1__create_users.sql.
+- Batch 2 includes PatientProfile, PatientAllergy and their repositories. Completed the allergy mapping and corrected the migration name to V2__create_patient_table.sql.
+- Maven test passed on JDK 26 targeting Java 21 with isolated PostgreSQL 18. Flyway applied V1 and V2 (users, patient_profiles, patient_allergies). Hibernate validated the schema.
+- MediconnectApplicationTests started the real server and verified HTTP 200 from GET /login. This tests the default Spring Security page only.
+- Normal spring-boot:run failed at PostgreSQL authentication for postgres. No migrations confirmed on the intended database.
+
+- The project owner subsequently confirmed successful startup on localhost port 8081 and closed Batches 1 and 2. Full patient CRUD was not independently tested.
+
+### 22 December 2026 - Batch 3
+
+- Added DoctorProfile, VerificationStatus, Specialization, DoctorProfileRepository and SpecializationRepository.
+- V3__create_doctor_profiles_and_specializations.sql creates doctor_profiles and specializations. PostgreSQL defaults verification to PENDING. JPA treats the status as read-only.
+- Ran Maven tests on an isolated PostgreSQL 18 cluster. Flyway applied V1 through V3 and Hibernate validated the mappings. All five tests passed.
+- DoctorRepositoryTests covered profile and specialization persistence, pending status, exact fees, patient rejection, duplicate licenses and negative fees. MediconnectApplicationTests verified HTTP 200 from /login.
+- The role check runs in the Java constructor. Direct SQL bypasses it. Restricted verification and booking workflows remain outside this batch.
+
+## Next steps
+
+Confirm V3 on the development database after restarting the backend. Batch 4 will link doctors and specializations after approval.
