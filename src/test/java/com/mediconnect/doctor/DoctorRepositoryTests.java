@@ -24,6 +24,51 @@ class DoctorRepositoryTests {
     @Autowired EntityManager em;
     @Autowired DoctorProfileRepository doctors;
     @Autowired SpecializationRepository specialties;
+    @Autowired DoctorSpecializationRepository links;
+
+    private Specialization saveSpecialty() {
+        return specialties.save(new Specialization("Test specialty " + UUID.randomUUID(), null));
+    }
+
+    @Test
+    void doctorsCanShareSpecialtiesAndHaveMoreThanOne() {
+        var first = saveDoctor(UUID.randomUUID().toString());
+        var second = saveDoctor(UUID.randomUUID().toString());
+        var shared = saveSpecialty();
+        var other = saveSpecialty();
+        links.save(new DoctorSpecialization(first, shared));
+        links.save(new DoctorSpecialization(first, other));
+        links.saveAndFlush(new DoctorSpecialization(second, shared));
+        em.clear();
+
+        assertEquals(2, links.findAllByDoctor_Id(first.getId()).size());
+        assertEquals(2, links.findAllBySpecialization_Id(shared.getId()).size());
+        assertTrue(links.existsByDoctor_IdAndSpecialization_Id(first.getId(), other.getId()));
+        assertFalse(links.existsByDoctor_IdAndSpecialization_Id(second.getId(), other.getId()));
+    }
+
+    @Test
+    void rejectsDuplicatePairEvenWithDifferentLinkIds() {
+        var doctor = saveDoctor(UUID.randomUUID().toString());
+        var specialty = saveSpecialty();
+        links.saveAndFlush(new DoctorSpecialization(doctor, specialty));
+        assertThrows(DataIntegrityViolationException.class, () ->
+                links.saveAndFlush(new DoctorSpecialization(doctor, specialty)));
+    }
+
+    @Test
+    void removingLinkPreservesBothParents() {
+        var doctor = saveDoctor(UUID.randomUUID().toString());
+        var specialty = saveSpecialty();
+        var link = links.saveAndFlush(new DoctorSpecialization(doctor, specialty));
+        links.delete(link);
+        links.flush();
+        em.clear();
+
+        assertFalse(links.existsById(link.getId()));
+        assertTrue(doctors.existsById(doctor.getId()));
+        assertTrue(specialties.existsById(specialty.getId()));
+    }
 
     private User account(Role role) {
         UUID id = UUID.randomUUID();

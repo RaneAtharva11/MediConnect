@@ -1,6 +1,6 @@
 # MediConnect - Development Progress
 
-Last updated: 22 December 2026
+Last updated: 23 December 2026
 
 ## Current Phase
 
@@ -25,7 +25,7 @@ Phase 1 - Backend Foundation
 - [x] Batch 1 - Users
 - [x] Batch 2 - Patient profiles and allergies
 - [x] Batch 3: Doctor profile and specializations
-- [ ] Batch 4: Doctor specialization mapping
+- [x] Batch 4: Doctor specialization mapping
 - [ ] Batch 5: Doctor availability and slots
 - [ ] Batch 6: Appointment management
 - [ ] Batch 7: Authentication and JWT security
@@ -57,6 +57,12 @@ Phase 1 - Backend Foundation
 - DoctorRepositoryTests covered profile and specialization persistence, pending status, exact fees, patient rejection, duplicate licenses and negative fees. MediconnectApplicationTests verified HTTP 200 from /login.
 - The role check runs in the Java constructor. Direct SQL bypasses it. Restricted verification and booking workflows remain outside this batch.
 
+### 23 December 2026 - Batch 4
+
+- Added DoctorSpecialization, DoctorSpecializationRepository and V4__create_doctor_specializations.sql. Each link has a UUID and a unique doctor/specialization pair.
+- Extended DoctorRepositoryTests to verify lookups in both directions, duplicate rejection and deletion of a link without removing either parent.
+- Maven offline tests passed on isolated PostgreSQL 18. Flyway applied V1 through V4. All eight tests passed, including HTTP startup.
+
 ## Next steps
 
-Confirm V3 on the development database after restarting the backend. Batch 4 will link doctors and specializations after approval.
+Confirm V4 on the development database after restarting the backend. Batch 5 covers doctor availability and slots after approval.
