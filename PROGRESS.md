@@ -29,7 +29,7 @@ Phase 1 - Backend Foundation
 - [x] Batch 5: Doctor availability and slots
 - [x] Batch 6: Appointment management
 - [x] Batch 7: Authentication and JWT security
-- [ ] Batch 8: Consultation sessions and notes
+- [x] Batch 8: Consultation sessions and notes (backend)
 - [ ] Batch 9: Medical documents and private storage
 - [ ] Batch 10: Prescriptions and prescription items
 - [ ] Batch 11: Notifications
@@ -86,6 +86,14 @@ Phase 1 - Backend Foundation
 - MediconnectApplicationTests now exercises both roles over HTTP. Fixed 401 masking invalid registration input. All 19 Maven tests passed on isolated PostgreSQL 18 with migrations V1 through V7, including duplicate registration, wrong password, modified tokens, logout, suspension and role restrictions.
 - Password recovery, refresh tokens, distributed throttling and wiring the remaining protected business APIs are pending. Full medical profiles are outside the account summaries.
 
+### 24 December 2026 - Batch 8
+
+- V8__create_consultations.sql adds consultation_sessions and consultation_notes. Added entities, repositories, ConsultationDtos, ConsultationService and ConsultationController. AppointmentRepository locks participant visits and JwtService issues separate room credentials.
+- Under /api/v1/appointments/{id}, POST /consultation/join issues a room token valid for up to 120 seconds during the slot (consultation.join-grace-minutes defaults to 0). Each participant POSTs their roomToken to /consultation/connected. GET /consultation returns status. Assigned doctors POST /consultation/end or /consultation/end?failed=true. Retry after failure rotates the room.
+- POST /notes replaces a draft. Only after completion can the doctor set finalizeAndShare to true. GET /notes hides drafts from patients. Finalized notes cannot be edited through the service.
+- All 23 Maven tests passed on isolated PostgreSQL 18 with migrations V1 through V8. AppointmentTests covers HTTP join authorization, token separation, timing, failure/retry, completion and note permissions.
+- Connection confirmations are client reports. WebRTC media, signaling, disconnect detection and clinical amendment history remain pending.
+
 ## Next steps
 
-Verify V7 on the development database. Batch 8 covers consultation sessions and notes after approval.
+Verify V8 on the development database. Batch 9 covers medical documents and private storage after approval.

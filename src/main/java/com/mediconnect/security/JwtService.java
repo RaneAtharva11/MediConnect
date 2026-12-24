@@ -24,6 +24,7 @@ public class JwtService {
     private final SecretKeySpec key;
     private final JwtEncoder encoder;
     private final Duration lifetime;
+    private final JwtDecoder roomDecoder;
 
     public JwtService(@Value("${JWT_SECRET:}") String secret,
                       @Value("${JWT_ACCESS_TOKEN_MINUTES:15}") int minutes) {
@@ -36,6 +37,7 @@ public class JwtService {
         key = new SecretKeySpec(bytes, "HmacSHA256");
         encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
         lifetime = Duration.ofMinutes(minutes);
+        roomDecoder = decoderFor("mediconnect-room");
     }
 
     public String issue(User user) {
@@ -50,11 +52,32 @@ public class JwtService {
 
     @Bean
     JwtDecoder jwtDecoder() {
+        return decoderFor(AUDIENCE);
+    }
+
+    public String issueRoomToken(UUID userId, String room, Instant expires) {
+        var claims = JwtClaimsSet.builder().issuer(ISSUER).audience(List.of("mediconnect-room"))
+                .subject(userId.toString()).claim("room", room).issuedAt(Instant.now())
+                .expiresAt(expires).id(UUID.randomUUID().toString()).build();
+        return encoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+    }
+
+    public boolean allowsRoom(String token, UUID userId, String room) {
+        try {
+            var jwt = roomDecoder.decode(token);
+            return userId.toString().equals(jwt.getSubject()) && room.equals(jwt.getClaimAsString("room"));
+        } catch (JwtException ex) {
+            return false;
+        }
+    }
+
+    private JwtDecoder decoderFor(String audience) {
         var decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 new JwtTimestampValidator(Duration.ZERO), new JwtIssuerValidator(ISSUER),
                 jwt -> jwt.getExpiresAt() != null && jwt.getAudience() != null
-                        && jwt.getAudience().contains(AUDIENCE)
+                        && jwt.getAudience().contains(audience)
                         ? OAuth2TokenValidatorResult.success()
                         : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"))));
         return decoder;

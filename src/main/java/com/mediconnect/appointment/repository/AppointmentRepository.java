@@ -13,6 +13,14 @@ import java.util.UUID;
 // Keep historical visits. No delete operation is exposed here.
 public interface AppointmentRepository extends Repository<Appointment, UUID> {
     Appointment save(Appointment appointment);
+
+    // Serialize session and note changes even before their first row exists.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select a from Appointment a where a.id = :id
+            and (a.patient.user.id = :userId or a.slot.doctor.user.id = :userId)
+            """)
+    Optional<Appointment> lockForParticipant(UUID id, UUID userId);
     boolean existsBySlot_Id(UUID slotId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
