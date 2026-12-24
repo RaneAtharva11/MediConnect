@@ -26,7 +26,7 @@ Phase 1 - Backend Foundation
 - [x] Batch 2 - Patient profiles and allergies
 - [x] Batch 3: Doctor profile and specializations
 - [x] Batch 4: Doctor specialization mapping
-- [ ] Batch 5: Doctor availability and slots
+- [x] Batch 5: Doctor availability and slots
 - [ ] Batch 6: Appointment management
 - [ ] Batch 7: Authentication and JWT security
 - [ ] Batch 8: Consultation sessions and notes
@@ -63,6 +63,12 @@ Phase 1 - Backend Foundation
 - Extended DoctorRepositoryTests to verify lookups in both directions, duplicate rejection and deletion of a link without removing either parent.
 - Maven offline tests passed on isolated PostgreSQL 18. Flyway applied V1 through V4. All eight tests passed, including HTTP startup.
 
+### 23 December 2026 - Batch 5
+
+- Added DoctorSlot, SlotStatus, DoctorSlotRepository, DoctorAvailabilityService and V5__create_doctor_slots.sql. V5 enables btree_gist for per-doctor overlap prevention. Adjacent slots are allowed.
+- Extended DoctorRepositoryTests with five tests covering time validation, overlap rules, visibility, ownership and booked slot protection. All 13 Maven tests passed on isolated PostgreSQL 18 with V1 through V5 applied.
+- The service expects a trusted user ID for schedule changes. Authentication and HTTP endpoints are pending. Concurrent booking was not tested.
+
 ## Next steps
 
-Confirm V4 on the development database after restarting the backend. Batch 5 covers doctor availability and slots after approval.
+Confirm V5 on the development database. The migration needs permission to install btree_gist if absent. Batch 6 covers appointment management after approval.

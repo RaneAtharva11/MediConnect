@@ -2,6 +2,7 @@ package com.mediconnect.doctor;
 
 import com.mediconnect.doctor.entity.*;
 import com.mediconnect.doctor.repository.*;
+import com.mediconnect.doctor.service.DoctorAvailabilityService;
 import com.mediconnect.user.entity.Role;
 import com.mediconnect.user.entity.User;
 import jakarta.persistence.EntityManager;
@@ -13,6 +14,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -25,6 +29,70 @@ class DoctorRepositoryTests {
     @Autowired DoctorProfileRepository doctors;
     @Autowired SpecializationRepository specialties;
     @Autowired DoctorSpecializationRepository links;
+    @Autowired DoctorAvailabilityService availability;
+
+    private final Instant start = Instant.now().plusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+
+    @Test
+    void rejectsInvalidAndPastTimes() {
+        var user = saveDoctor(UUID.randomUUID().toString()).getUser().getId();
+        assertThrows(IllegalArgumentException.class, () -> availability.create(user, start, start));
+        assertThrows(IllegalArgumentException.class, () -> availability.create(user, start, start.minusSeconds(1)));
+        assertThrows(IllegalArgumentException.class, () -> availability.create(user, Instant.EPOCH, start));
+    }
+
+    @Test
+    void rejectsOverlapsButAllowsAdjacentSlotsAndOtherDoctors() {
+        var user = saveDoctor(UUID.randomUUID().toString()).getUser().getId();
+        var other = saveDoctor(UUID.randomUUID().toString()).getUser().getId();
+        availability.create(user, start, start.plusSeconds(1800));
+        availability.create(user, start.plusSeconds(1800), start.plusSeconds(3600));
+        availability.create(other, start, start.plusSeconds(1800));
+        var error = assertThrows(DataIntegrityViolationException.class, () ->
+                availability.create(user, start.plusSeconds(900), start.plusSeconds(2700)));
+        assertTrue(error.getMostSpecificCause().getMessage().contains("no_doctor_slot_overlap"));
+    }
+
+    @Test
+    void onlyFutureAvailableSlotsOfVerifiedActiveDoctorsAreListedInOrder() {
+        var doctor = saveDoctor(UUID.randomUUID().toString());
+        var user = doctor.getUser().getId();
+        var later = availability.create(user, start.plusSeconds(60), start.plusSeconds(120));
+        var first = availability.create(user, start, start.plusSeconds(60));
+        assertTrue(availability.findBookable(doctor.getId()).isEmpty());
+        jdbc.update("UPDATE doctor_profiles SET verification_status='VERIFIED' WHERE id=?", doctor.getId());
+        jdbc.update("""
+                INSERT INTO doctor_slots (id, doctor_id, start_at, end_at)
+                VALUES (?, ?, now() - interval '2 hours', now() - interval '1 hour')
+                """, UUID.randomUUID(), doctor.getId());
+        em.clear();
+        assertEquals(List.of(first.getId(), later.getId()), availability.findBookable(doctor.getId())
+                .stream().map(DoctorSlot::getId).toList());
+        availability.setBlocked(user, first.getId(), true);
+        assertEquals(1, availability.findBookable(doctor.getId()).size());
+        availability.setBlocked(user, first.getId(), false);
+        assertEquals(2, availability.findBookable(doctor.getId()).size());
+        jdbc.update("UPDATE users SET account_status='SUSPENDED' WHERE id=?", user);
+        assertTrue(availability.findBookable(doctor.getId()).isEmpty());
+    }
+
+    @Test
+    void otherDoctorsCannotBlockSlots() {
+        var owner = saveDoctor(UUID.randomUUID().toString()).getUser().getId();
+        var other = saveDoctor(UUID.randomUUID().toString()).getUser().getId();
+        var slot = availability.create(owner, start, start.plusSeconds(60));
+        assertThrows(NoSuchElementException.class, () -> availability.setBlocked(other, slot.getId(), true));
+    }
+
+    @Test
+    void bookedSlotsCannotBeReopenedOrBlocked() {
+        var user = saveDoctor(UUID.randomUUID().toString()).getUser().getId();
+        var slot = availability.create(user, start, start.plusSeconds(60));
+        jdbc.update("UPDATE doctor_slots SET status='BOOKED' WHERE id=?", slot.getId());
+        em.clear();
+        assertThrows(IllegalStateException.class, () -> availability.setBlocked(user, slot.getId(), false));
+        assertThrows(IllegalStateException.class, () -> availability.setBlocked(user, slot.getId(), true));
+    }
 
     private Specialization saveSpecialty() {
         return specialties.save(new Specialization("Test specialty " + UUID.randomUUID(), null));
