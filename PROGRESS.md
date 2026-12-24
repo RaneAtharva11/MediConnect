@@ -28,7 +28,7 @@ Phase 1 - Backend Foundation
 - [x] Batch 4: Doctor specialization mapping
 - [x] Batch 5: Doctor availability and slots
 - [x] Batch 6: Appointment management
-- [ ] Batch 7: Authentication and JWT security
+- [x] Batch 7: Authentication and JWT security
 - [ ] Batch 8: Consultation sessions and notes
 - [ ] Batch 9: Medical documents and private storage
 - [ ] Batch 10: Prescriptions and prescription items
@@ -77,6 +77,15 @@ Phase 1 - Backend Foundation
 - AppointmentTests covered concurrent booking with one winner, rollback, eligibility, participant access, cancellation and completion. All 18 tests passed on isolated PostgreSQL 18 with migrations V1 through V6. Successful no-show recording was not separately tested.
 - Services require trusted user IDs. HTTP endpoints, authentication and notifications remain in later batches.
 
+### 24 December 2026 - Batch 7
+
+- Added AuthRequests, AuthController and AuthService for role-specific registration, BCrypt login, account summaries and all-device logout. Updated User, UserRepository and PatientProfile. V7__add_token_version.sql adds users.token_version for revocation.
+- Configured SecurityConfig, CorsConfig, CustomUserDetailsService and JwtService. Spring Security OAuth2 Resource Server and JOSE in pom.xml provide bearer filtering and JWT support. Removed the empty custom filter.
+- POST /api/v1/auth/register/patient or /doctor (under /api/v1/auth/register), /api/v1/auth/login and /api/v1/auth/logout. GET /api/v1/patients/me or /api/v1/doctors/me with a Bearer access token. The generated login page is retired.
+- JWT_SECRET accepts a Base64-encoded random key of at least 32 bytes. Without it the process generates a temporary key. JWT_ACCESS_TOKEN_MINUTES defaults to 15. CORS_ALLOWED_ORIGINS defaults to http://localhost:5173. Registration and login share a local limit of 20 requests per IP per minute.
+- MediconnectApplicationTests now exercises both roles over HTTP. Fixed 401 masking invalid registration input. All 19 Maven tests passed on isolated PostgreSQL 18 with migrations V1 through V7, including duplicate registration, wrong password, modified tokens, logout, suspension and role restrictions.
+- Password recovery, refresh tokens, distributed throttling and wiring the remaining protected business APIs are pending. Full medical profiles are outside the account summaries.
+
 ## Next steps
 
-Confirm V6 on the development database. Batch 7 covers authentication and JWT security after approval.
+Verify V7 on the development database. Batch 8 covers consultation sessions and notes after approval.

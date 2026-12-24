@@ -51,6 +51,10 @@ public class PatientProfile {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    public PatientProfile(User user) {
+        this.user = user;
+    }
+
     protected PatientProfile() {
     }
 

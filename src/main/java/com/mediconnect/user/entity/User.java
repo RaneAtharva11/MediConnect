@@ -40,6 +40,18 @@ public class User {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "token_version", nullable = false)
+    private long tokenVersion;
+
+    public long getTokenVersion() { return tokenVersion; }
+
+    public User(String fullName, String email, String passwordHash, Role role) {
+        this.fullName = fullName;
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.role = role;
+    }
+
     protected User() {
         // Required by JPA
     }
