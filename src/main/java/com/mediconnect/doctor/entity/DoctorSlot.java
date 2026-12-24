@@ -49,6 +49,20 @@ public class DoctorSlot {
         this.endAt = endAt;
     }
 
+    public void reserve(Instant now) {
+        if (status != SlotStatus.AVAILABLE || !startAt.isAfter(now)) {
+            throw new IllegalStateException("Slot unavailable");
+        }
+        status = SlotStatus.BOOKED;
+    }
+
+    public void blockAfterCancellation() {
+        if (status != SlotStatus.BOOKED) {
+            throw new IllegalStateException("Expected a booked slot");
+        }
+        status = SlotStatus.BLOCKED;
+    }
+
     public void setBlocked(boolean blocked) {
         // A booking can only be released by the appointment workflow.
         if (status == SlotStatus.BOOKED) {

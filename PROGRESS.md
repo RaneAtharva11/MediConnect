@@ -1,6 +1,6 @@
 # MediConnect - Development Progress
 
-Last updated: 23 December 2026
+Last updated: 24 December 2026
 
 ## Current Phase
 
@@ -27,7 +27,7 @@ Phase 1 - Backend Foundation
 - [x] Batch 3: Doctor profile and specializations
 - [x] Batch 4: Doctor specialization mapping
 - [x] Batch 5: Doctor availability and slots
-- [ ] Batch 6: Appointment management
+- [x] Batch 6: Appointment management
 - [ ] Batch 7: Authentication and JWT security
 - [ ] Batch 8: Consultation sessions and notes
 - [ ] Batch 9: Medical documents and private storage
@@ -69,6 +69,14 @@ Phase 1 - Backend Foundation
 - Extended DoctorRepositoryTests with five tests covering time validation, overlap rules, visibility, ownership and booked slot protection. All 13 Maven tests passed on isolated PostgreSQL 18 with V1 through V5 applied.
 - The service expects a trusted user ID for schedule changes. Authentication and HTTP endpoints are pending. Concurrent booking was not tested.
 
+### 24 December 2026 - Batch 6
+
+- Added Appointment, AppointmentStatus, AppointmentRepository, AppointmentService and V6__create_appointments.sql. Updated DoctorSlot, DoctorSlotRepository and DoctorAvailabilityService to coordinate reservation and cancellation.
+- Booking confirms immediately. Only the owning patient can cancel before the start. Cancelled slots remain blocked because the retained appointment owns the unique slot ID. Reusing that time would require a scheduling policy and schema change.
+- Assigned doctors can record completion from the start or a no-show from the end. Both are terminal.
+- AppointmentTests covered concurrent booking with one winner, rollback, eligibility, participant access, cancellation and completion. All 18 tests passed on isolated PostgreSQL 18 with migrations V1 through V6. Successful no-show recording was not separately tested.
+- Services require trusted user IDs. HTTP endpoints, authentication and notifications remain in later batches.
+
 ## Next steps
 
-Confirm V5 on the development database. The migration needs permission to install btree_gist if absent. Batch 6 covers appointment management after approval.
+Confirm V6 on the development database. Batch 7 covers authentication and JWT security after approval.

@@ -13,6 +13,10 @@ import java.util.UUID;
 
 public interface DoctorSlotRepository extends JpaRepository<DoctorSlot, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from DoctorSlot s where s.id = :id")
+    Optional<DoctorSlot> lockForBooking(UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<DoctorSlot> findByIdAndDoctor_User_Id(UUID id, UUID userId);
 
     @Query("""

@@ -1,5 +1,6 @@
 package com.mediconnect.doctor.service;
 
+import com.mediconnect.appointment.repository.AppointmentRepository;
 import com.mediconnect.doctor.entity.DoctorSlot;
 import com.mediconnect.doctor.repository.DoctorProfileRepository;
 import com.mediconnect.doctor.repository.DoctorSlotRepository;
@@ -16,8 +17,11 @@ import java.util.UUID;
 public class DoctorAvailabilityService {
     private final DoctorProfileRepository doctors;
     private final DoctorSlotRepository slots;
+    private final AppointmentRepository appointments;
 
-    public DoctorAvailabilityService(DoctorProfileRepository doctors, DoctorSlotRepository slots) {
+    public DoctorAvailabilityService(DoctorProfileRepository doctors, DoctorSlotRepository slots,
+                                     AppointmentRepository appointments) {
+        this.appointments = appointments;
         this.doctors = doctors;
         this.slots = slots;
     }
@@ -35,6 +39,10 @@ public class DoctorAvailabilityService {
         var slot = slots.findByIdAndDoctor_User_Id(slotId, userId)
                 .orElseThrow(() -> new NoSuchElementException("Slot not found for this doctor"));
         requireFuture(slot);
+        // A cancelled visit still owns its unique slot_id.
+        if (!blocked && appointments.existsBySlot_Id(slotId)) {
+            throw new IllegalStateException("Slot has appointment history");
+        }
         slot.setBlocked(blocked);
     }
 
