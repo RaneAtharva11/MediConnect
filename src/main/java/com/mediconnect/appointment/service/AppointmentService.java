@@ -6,6 +6,7 @@ import com.mediconnect.appointment.repository.AppointmentRepository;
 import com.mediconnect.doctor.entity.VerificationStatus;
 import com.mediconnect.doctor.repository.DoctorSlotRepository;
 import com.mediconnect.patient.repository.PatientProfileRepository;
+import com.mediconnect.notification.service.NotificationService;
 import com.mediconnect.user.entity.AccountStatus;
 import com.mediconnect.user.entity.Role;
 import org.springframework.stereotype.Service;
@@ -20,9 +21,11 @@ public class AppointmentService {
     private final PatientProfileRepository patients;
     private final DoctorSlotRepository slots;
     private final AppointmentRepository appointments;
+    private final NotificationService notifications;
 
     public AppointmentService(PatientProfileRepository patients, DoctorSlotRepository slots,
-                              AppointmentRepository appointments) {
+                              AppointmentRepository appointments, NotificationService notifications) {
+        this.notifications = notifications;
         this.patients = patients;
         this.slots = slots;
         this.appointments = appointments;
@@ -44,12 +47,15 @@ public class AppointmentService {
                 doctor.getUser().getAccountStatus() != AccountStatus.ACTIVE) {
             throw new IllegalStateException("Doctor unavailable");
         }
-        return appointments.save(new Appointment(patient, slot, reason)).getId();
+        var visit = appointments.save(new Appointment(patient, slot, reason));
+        notifications.appointmentChanged(visit);
+        return visit.getId();
     }
 
     public void cancel(UUID patientUserId, UUID appointmentId, String explanation) {
-        appointments.findByIdAndPatient_User_Id(appointmentId, patientUserId)
-                .orElseThrow().cancel(explanation);
+        var visit = appointments.findByIdAndPatient_User_Id(appointmentId, patientUserId).orElseThrow();
+        visit.cancel(explanation);
+        notifications.appointmentChanged(visit);
     }
 
     public void finish(UUID doctorUserId, UUID appointmentId, AppointmentStatus outcome) {

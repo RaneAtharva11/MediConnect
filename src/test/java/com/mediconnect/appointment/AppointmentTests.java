@@ -84,6 +84,7 @@ class AppointmentTests {
     @AfterEach
     void cleanup() {
         tx.executeWithoutResult(t -> {
+            db.update("DELETE FROM notifications WHERE user_id IN (?,?,?)", doctor, patient, other);
             db.update("""
                     DELETE FROM prescription_items WHERE prescription_id IN
                     (SELECT p.id FROM prescriptions p JOIN appointments a ON a.id=p.appointment_id WHERE a.slot_id=?)
@@ -170,7 +171,7 @@ class AppointmentTests {
         }
     }
 
-    private String prescriptionRequest(UUID user, String method, String path, String body, int expected) throws Exception {
+    private String apiRequest(UUID user, String method, String path, String body, int expected) throws Exception {
         var request = HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:" + port + "/api/v1/" + path))
                 .header("Authorization", "Bearer " + tokens.issue(users.findById(user).orElseThrow()))
                 .header("Content-Type", "application/json")
@@ -183,6 +184,34 @@ class AppointmentTests {
         }
     }
 
+    @Test
+    void notificationInboxIsPrivateAndReadTimeIsStable() throws Exception {
+        var visit = visits.book(patient, slot, "private reason");
+        var inbox = apiRequest(patient, "GET", "notifications", null, 200);
+        assertFalse(inbox.contains("private reason"));
+        var first = json.readTree(inbox).get(0);
+        assertEquals("APPOINTMENT_CONFIRMED", first.get("notificationType").asString());
+        assertFalse(first.get("isRead").asBoolean());
+        assertEquals("[]", apiRequest(other, "GET", "notifications", null, 200));
+        String read = "notifications/" + first.get("id").asString() + "/read";
+        apiRequest(doctor, "PATCH", read, null, 404);
+        assertEquals("{\"unreadCount\":1}", apiRequest(patient, "GET", "notifications/unread-count", null, 200));
+        var result = apiRequest(patient, "PATCH", read, null, 200);
+        assertTrue(json.readTree(result).get("isRead").asBoolean());
+        assertEquals(result, apiRequest(patient, "PATCH", read, null, 200));
+        assertEquals("{\"unreadCount\":0}", apiRequest(patient, "GET", "notifications/unread-count", null, 200));
+        visits.cancel(patient, visit, "private explanation");
+        for (var user : java.util.List.of(patient, doctor)) {
+            var latest = apiRequest(user, "GET", "notifications?size=1", null, 200);
+            assertFalse(latest.contains("private explanation"));
+            assertEquals(1, json.readTree(latest).size());
+            assertTrue(latest.contains("APPOINTMENT_CANCELLED"));
+            assertTrue(apiRequest(user, "GET", "notifications?page=1&size=1", null, 200)
+                    .contains("APPOINTMENT_CONFIRMED"));
+        }
+        apiRequest(patient, "GET", "notifications?size=101", null, 400);
+    }
+
     private static final String ITEM = """
             {"medicineName":"Synthetic item","dosage":"Test amount","frequency":"Test schedule","duration":"Test period"}
             """;
@@ -191,39 +220,43 @@ class AppointmentTests {
     void prescriptionLifecycleAndVisibility() throws Exception {
         var visit = currentVisit();
         String create = "appointments/" + visit + "/prescriptions";
-        prescriptionRequest(patient, "POST", create, "{}", 404);
-        var draft = json.readTree(prescriptionRequest(doctor, "POST", create, "{}", 201));
+        apiRequest(patient, "POST", create, "{}", 404);
+        var draft = json.readTree(apiRequest(doctor, "POST", create, "{}", 201));
         String path = "prescriptions/" + draft.get("id").asString();
-        prescriptionRequest(doctor, "POST", create, "{}", 409);
-        prescriptionRequest(patient, "GET", path, null, 404);
-        assertEquals("[]", prescriptionRequest(patient, "GET", "patients/me/prescriptions", null, 200));
-        prescriptionRequest(doctor, "POST", path + "/items", "{}", 400);
-        var added = json.readTree(prescriptionRequest(doctor, "POST", path + "/items", ITEM, 201));
+        apiRequest(doctor, "POST", create, "{}", 409);
+        apiRequest(patient, "GET", path, null, 404);
+        assertEquals("[]", apiRequest(patient, "GET", "patients/me/prescriptions", null, 200));
+        apiRequest(doctor, "POST", path + "/items", "{}", 400);
+        var added = json.readTree(apiRequest(doctor, "POST", path + "/items", ITEM, 201));
         String item = path + "/items/" + added.get("items").get(0).get("id").asString();
-        prescriptionRequest(doctor, "PATCH", item, "{\"dosage\":\"Revised test amount\"}", 200);
-        prescriptionRequest(doctor, "POST", path + "/issue", null, 409);
+        apiRequest(doctor, "PATCH", item, "{\"dosage\":\"Revised test amount\"}", 200);
+        apiRequest(doctor, "POST", path + "/issue", null, 409);
         visits.finish(doctor, visit, AppointmentStatus.COMPLETED);
-        prescriptionRequest(patient, "POST", path + "/issue", null, 404);
-        prescriptionRequest(doctor, "POST", path + "/issue", null, 200);
-        prescriptionRequest(doctor, "PATCH", item, ITEM, 409);
-        prescriptionRequest(doctor, "POST", path + "/items", ITEM, 409);
-        prescriptionRequest(doctor, "POST", path + "/issue", null, 409);
-        prescriptionRequest(other, "GET", path, null, 404);
-        var issued = json.readTree(prescriptionRequest(patient, "GET", path, null, 200));
+        apiRequest(patient, "POST", path + "/issue", null, 404);
+        apiRequest(doctor, "POST", path + "/issue", null, 200);
+        apiRequest(doctor, "PATCH", item, ITEM, 409);
+        apiRequest(doctor, "POST", path + "/items", ITEM, 409);
+        apiRequest(doctor, "POST", path + "/issue", null, 409);
+        apiRequest(other, "GET", path, null, 404);
+        var issued = json.readTree(apiRequest(patient, "GET", path, null, 200));
         assertEquals("ISSUED", issued.get("status").asString());
+        var alerts = json.readTree(apiRequest(patient, "GET", "notifications", null, 200));
+        assertEquals(2, alerts.size());
+        assertEquals("PRESCRIPTION_ISSUED", alerts.get(0).get("notificationType").asString());
+        assertFalse(apiRequest(doctor, "GET", "notifications", null, 200).contains("PRESCRIPTION_ISSUED"));
         assertEquals("Revised test amount", issued.get("items").get(0).get("dosage").asString());
-        assertEquals(1, json.readTree(prescriptionRequest(patient, "GET", "patients/me/prescriptions", null, 200)).size());
+        assertEquals(1, json.readTree(apiRequest(patient, "GET", "patients/me/prescriptions", null, 200)).size());
     }
 
     @Test
     void noEmptyPrescriptionOrUnverifiedAuthor() throws Exception {
         var visit = currentVisit();
         visits.finish(doctor, visit, AppointmentStatus.COMPLETED);
-        var draft = json.readTree(prescriptionRequest(doctor, "POST", "appointments/" + visit + "/prescriptions", null, 201));
+        var draft = json.readTree(apiRequest(doctor, "POST", "appointments/" + visit + "/prescriptions", null, 201));
         String path = "prescriptions/" + draft.get("id").asString();
-        prescriptionRequest(doctor, "POST", path + "/issue", null, 409);
+        apiRequest(doctor, "POST", path + "/issue", null, 409);
         db.update("UPDATE doctor_profiles SET verification_status='REJECTED' WHERE user_id=?", doctor);
-        prescriptionRequest(doctor, "POST", path + "/items", ITEM, 403);
+        apiRequest(doctor, "POST", path + "/items", ITEM, 403);
     }
 
     private UUID currentVisit() {
@@ -348,6 +381,8 @@ class AppointmentTests {
         });
         assertEquals("AVAILABLE", slotStatus());
         assertTrue(visits.listForUser(patient).isEmpty());
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM notifications WHERE user_id IN (?,?)",
+                Integer.class, patient, doctor));
     }
 
     @Test

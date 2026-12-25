@@ -32,7 +32,7 @@ Phase 1 - Backend Foundation
 - [x] Batch 8: Consultation sessions and notes (backend)
 - [x] Batch 9: Medical documents and private storage (local backend)
 - [x] Batch 10: Prescriptions and prescription items
-- [ ] Batch 11: Notifications
+- [x] Batch 11: Notifications
 - [ ] Batch 12: Complete remaining REST APIs
 - [ ] Batch 13: React frontend and API integration
 - [ ] Batch 14: Testing and deployment preparation
@@ -108,6 +108,13 @@ Phase 1 - Backend Foundation
 - AppointmentTests now covers the HTTP lifecycle, visibility, validation, partial edits, duplicate drafts, premature or empty issuance, verification and rejected post-issue edits. All 28 Maven tests passed on isolated PostgreSQL 18 with migrations V1 through V10.
 - VOID is reserved. Audited amendments, replacement and void workflows are pending. Concurrent prescription edits were not separately stress-tested.
 
+### 25 December 2026 - Batch 11
+
+- V11__create_notifications.sql adds the last of the 14 planned application tables. Added Notification, NotificationRepository, NotificationView, NotificationService and NotificationController.
+- AppointmentService sends confirmation and cancellation notices to both participants. PrescriptionService notifies only the patient on issuance. Writes share the originating transaction and omit clinical details.
+- GET /api/v1/notifications?page=0&size=20 lists the signed-in user's newest messages first. GET /api/v1/notifications/unread-count returns the unread count. PATCH /api/v1/notifications/{id}/read preserves the first read time.
+- All 29 Maven tests passed against isolated PostgreSQL 18 with V1 through V11 applied. AppointmentTests covers ownership, pagination, read timestamps, rollback and the recipient rules. No historical backfill, email, SMS or live push.
+
 ## Next steps
 
-Verify V10 locally with synthetic data. Batch 11 covers notifications after approval.
+Verify V11 locally. Batch 12 covers remaining REST APIs, including availability and booking, and a reusable Postman collection for end-to-end testing after approval.

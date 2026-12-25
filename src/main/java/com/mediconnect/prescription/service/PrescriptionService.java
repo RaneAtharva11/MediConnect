@@ -6,6 +6,7 @@ import com.mediconnect.doctor.entity.VerificationStatus;
 import com.mediconnect.prescription.dto.PrescriptionDtos.*;
 import com.mediconnect.prescription.entity.Prescription;
 import com.mediconnect.prescription.repository.PrescriptionRepository;
+import com.mediconnect.notification.service.NotificationService;
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,9 +21,11 @@ public class PrescriptionService {
     private final AppointmentRepository appointments;
     private final PrescriptionRepository prescriptions;
     private final EntityManager em;
+    private final NotificationService notifications;
 
     public PrescriptionService(AppointmentRepository appointments, PrescriptionRepository prescriptions,
-                               EntityManager em) {
+                               EntityManager em, NotificationService notifications) {
+        this.notifications = notifications;
         this.appointments = appointments;
         this.prescriptions = prescriptions;
         this.em = em;
@@ -74,6 +77,7 @@ public class PrescriptionService {
             throw new ResponseStatusException(CONFLICT);
         }
         p.issue();
+        notifications.prescriptionIssued(p.getAppointment().getPatient().getUser().getId());
         return View.from(p);
     }
 
