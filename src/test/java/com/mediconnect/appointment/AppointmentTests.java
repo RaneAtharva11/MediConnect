@@ -2,6 +2,14 @@ package com.mediconnect.appointment;
 
 import com.mediconnect.appointment.entity.AppointmentStatus;
 import com.mediconnect.appointment.service.AppointmentService;
+import com.mediconnect.document.service.DocumentService;
+import com.mediconnect.document.entity.MedicalDocument.Type;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import java.nio.file.*;
+import java.net.http.*;
+import java.util.Base64;
 import com.mediconnect.consultation.service.ConsultationService;
 import com.mediconnect.consultation.dto.ConsultationDtos.WriteNote;
 import org.springframework.web.server.ResponseStatusException;
@@ -22,6 +30,17 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "server.address=127.0.0.1")
 class AppointmentTests {
+    @Autowired DocumentService documents;
+    @org.junit.jupiter.api.io.TempDir static Path storage;
+
+    @DynamicPropertySource
+    static void isolateStorage(DynamicPropertyRegistry props) {
+        String key = Base64.getEncoder().encodeToString(new java.security.SecureRandom().generateSeed(32));
+        props.add("STORAGE_ENCRYPTION_KEY", () -> key);
+        props.add("STORAGE_BUCKET", () -> "");
+        props.add("STORAGE_ENDPOINT", () -> "");
+        props.add("storage.directory", () -> storage.toString());
+    }
     @org.springframework.beans.factory.annotation.Value("${local.server.port}") int port;
     @Autowired com.mediconnect.security.JwtService tokens;
     @Autowired com.mediconnect.user.repository.UserRepository users;
@@ -65,6 +84,7 @@ class AppointmentTests {
     @AfterEach
     void cleanup() {
         tx.executeWithoutResult(t -> {
+            db.update("DELETE FROM medical_documents WHERE uploaded_by IN (?,?,?)", doctor, patient, other);
             db.update("DELETE FROM consultation_notes WHERE appointment_id IN (SELECT id FROM appointments WHERE slot_id=?)", slot);
             db.update("DELETE FROM consultation_sessions WHERE appointment_id IN (SELECT id FROM appointments WHERE slot_id=?)", slot);
             db.update("DELETE FROM appointments WHERE slot_id=?", slot);
@@ -77,6 +97,72 @@ class AppointmentTests {
 
     private String slotStatus() {
         return db.queryForObject("SELECT status FROM doctor_slots WHERE id=?", String.class, slot);
+    }
+
+    private MockMultipartFile image() throws Exception {
+        var out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 2, 1), "png", out);
+        return new MockMultipartFile("file", "../sample.png", "image/png", out.toByteArray());
+    }
+
+    @Test
+    void doctorAccessIsScopedToTheLinkedVisit() throws Exception {
+        var visit = visits.book(patient, slot, null);
+        var profile = db.queryForObject("SELECT id FROM patient_profiles WHERE user_id=?", UUID.class, patient);
+        var file = image();
+        var doc = documents.upload(doctor, profile, visit, Type.REPORT, file);
+        assertEquals(doctor, doc.uploadedBy());
+        assertEquals("sample.png", doc.documentName());
+        assertArrayEquals(file.getBytes(), documents.download(patient, doc.id()).data());
+        assertEquals(doc.id(), documents.metadata(doctor, doc.id()).id());
+        assertThrows(ResponseStatusException.class, () -> documents.download(other, doc.id()));
+        assertThrows(ResponseStatusException.class, () -> documents.upload(doctor, other, visit, Type.REPORT, file));
+        assertThrows(ResponseStatusException.class, () -> documents.upload(other, null, visit, Type.REPORT, file));
+        visits.cancel(patient, visit, null);
+        assertThrows(ResponseStatusException.class, () -> documents.download(doctor, doc.id()));
+        assertEquals(1, documents.list(patient).size());
+    }
+
+    @Test
+    void rejectsSpoofedContentAndCleansUpRolledBackObjects() throws Exception {
+        var fake = new MockMultipartFile("file", "fake.pdf", "application/pdf", new byte[]{1, 2});
+        assertThrows(ResponseStatusException.class, () -> documents.upload(patient, null, null, Type.REPORT, fake));
+        var file = image();
+        tx.executeWithoutResult(t -> {
+            var doc = documents.upload(patient, null, null, Type.XRAY, file);
+            assertEquals(1, documents.list(patient).size());
+            t.setRollbackOnly();
+        });
+        assertTrue(documents.list(patient).isEmpty());
+    }
+
+    @Test
+    void privateUploadAndDownloadOverHttp() throws Exception {
+        var file = image();
+        String base = "http://127.0.0.1:" + port + "/api/v1/";
+        String auth = "Bearer " + tokens.issue(users.findById(patient).orElseThrow());
+        var payload = HttpRequest.BodyPublishers.concat(
+                HttpRequest.BodyPublishers.ofString("--abc\r\nContent-Disposition: form-data; name=\"file\"; filename=\"sample.png\"\r\nContent-Type: image/png\r\n\r\n"),
+                HttpRequest.BodyPublishers.ofByteArray(file.getBytes()),
+                HttpRequest.BodyPublishers.ofString("\r\n--abc--\r\n"));
+        try (var client = HttpClient.newHttpClient()) {
+            var upload = HttpRequest.newBuilder(java.net.URI.create(base + "patients/me/documents?documentType=REPORT"))
+                    .header("Authorization", auth).header("Content-Type", "multipart/form-data; boundary=abc")
+                    .POST(payload).build();
+            var result = client.send(upload, HttpResponse.BodyHandlers.ofString());
+            assertEquals(201, result.statusCode());
+            assertFalse(result.body().contains("storageKey"));
+            var id = UUID.fromString(json.readTree(result.body()).get("id").asString());
+            var key = db.queryForObject("SELECT storage_key FROM medical_documents WHERE id=?", String.class, id);
+            var path = storage.resolve(key + ".bin");
+            assertFalse(java.util.Arrays.equals(file.getBytes(), Files.readAllBytes(path)));
+            var get = HttpRequest.newBuilder(java.net.URI.create(base + "documents/" + id + "/download"));
+            var handler = HttpResponse.BodyHandlers.ofByteArray();
+            assertEquals(401, client.send(get.build(), handler).statusCode());
+            assertArrayEquals(file.getBytes(), client.send(get.setHeader("Authorization", auth).build(), handler).body());
+            get.setHeader("Authorization", "Bearer " + tokens.issue(users.findById(doctor).orElseThrow()));
+            assertEquals(404, client.send(get.build(), handler).statusCode());
+        }
     }
 
     private UUID currentVisit() {

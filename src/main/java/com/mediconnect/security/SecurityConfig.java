@@ -31,6 +31,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login",
                                 "/api/v1/auth/register/patient", "/api/v1/auth/register/doctor").permitAll()
                         .requestMatchers("/api/v1/patients/me/**").hasRole("PATIENT")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/patients/*/documents").hasRole("DOCTOR")
                         .requestMatchers("/api/v1/doctors/me/**").hasRole("DOCTOR")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(accounts::authenticate)))

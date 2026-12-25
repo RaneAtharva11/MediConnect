@@ -30,7 +30,7 @@ Phase 1 - Backend Foundation
 - [x] Batch 6: Appointment management
 - [x] Batch 7: Authentication and JWT security
 - [x] Batch 8: Consultation sessions and notes (backend)
-- [ ] Batch 9: Medical documents and private storage
+- [x] Batch 9: Medical documents and private storage (local backend)
 - [ ] Batch 10: Prescriptions and prescription items
 - [ ] Batch 11: Notifications
 - [ ] Batch 12: Complete remaining REST APIs
@@ -94,6 +94,13 @@ Phase 1 - Backend Foundation
 - All 23 Maven tests passed on isolated PostgreSQL 18 with migrations V1 through V8. AppointmentTests covers HTTP join authorization, token separation, timing, failure/retry, completion and note permissions.
 - Connection confirmations are client reports. WebRTC media, signaling, disconnect detection and clinical amendment history remain pending.
 
+### 24 December 2026 - Batch 9
+
+- V9__create_medical_documents.sql adds metadata and private storage keys. Added MedicalDocument, MedicalDocumentRepository, DocumentInfo, CheckedFile, DocumentService, DocumentController and PrivateStorage. Updated SecurityConfig and pom.xml for role checks, PDFBox and AWS S3.
+- PDF, JPEG and PNG files up to 5 MiB are encrypted with AES-GCM. See DOCUMENTS.md for STORAGE_ENCRYPTION_KEY and Postman setup. Only the owner and the verified doctor assigned to a linked confirmed or completed visit can access a document.
+- All 26 Maven tests passed against isolated PostgreSQL 18 with V1 through V9. AppointmentTests covers synthetic PNG upload and download, permissions, cancellation, fake PDF rejection and metadata rollback.
+- Live S3, preview rendering and valid PDF/JPEG uploads remain unverified. Production requires malware scanning, HTTPS, storage policy verification and recovery planning.
+
 ## Next steps
 
-Verify V8 on the development database. Batch 9 covers medical documents and private storage after approval.
+Configure a persistent storage key and verify V9 locally with synthetic data. Batch 10 covers prescriptions and prescription items after approval.
