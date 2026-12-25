@@ -84,6 +84,11 @@ class AppointmentTests {
     @AfterEach
     void cleanup() {
         tx.executeWithoutResult(t -> {
+            db.update("""
+                    DELETE FROM prescription_items WHERE prescription_id IN
+                    (SELECT p.id FROM prescriptions p JOIN appointments a ON a.id=p.appointment_id WHERE a.slot_id=?)
+                    """, slot);
+            db.update("DELETE FROM prescriptions WHERE appointment_id IN (SELECT id FROM appointments WHERE slot_id=?)", slot);
             db.update("DELETE FROM medical_documents WHERE uploaded_by IN (?,?,?)", doctor, patient, other);
             db.update("DELETE FROM consultation_notes WHERE appointment_id IN (SELECT id FROM appointments WHERE slot_id=?)", slot);
             db.update("DELETE FROM consultation_sessions WHERE appointment_id IN (SELECT id FROM appointments WHERE slot_id=?)", slot);
@@ -163,6 +168,62 @@ class AppointmentTests {
             get.setHeader("Authorization", "Bearer " + tokens.issue(users.findById(doctor).orElseThrow()));
             assertEquals(404, client.send(get.build(), handler).statusCode());
         }
+    }
+
+    private String prescriptionRequest(UUID user, String method, String path, String body, int expected) throws Exception {
+        var request = HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:" + port + "/api/v1/" + path))
+                .header("Authorization", "Bearer " + tokens.issue(users.findById(user).orElseThrow()))
+                .header("Content-Type", "application/json")
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        try (var client = HttpClient.newHttpClient()) {
+            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            assertEquals(expected, response.statusCode(), method + " " + path);
+            return response.body();
+        }
+    }
+
+    private static final String ITEM = """
+            {"medicineName":"Synthetic item","dosage":"Test amount","frequency":"Test schedule","duration":"Test period"}
+            """;
+
+    @Test
+    void prescriptionLifecycleAndVisibility() throws Exception {
+        var visit = currentVisit();
+        String create = "appointments/" + visit + "/prescriptions";
+        prescriptionRequest(patient, "POST", create, "{}", 404);
+        var draft = json.readTree(prescriptionRequest(doctor, "POST", create, "{}", 201));
+        String path = "prescriptions/" + draft.get("id").asString();
+        prescriptionRequest(doctor, "POST", create, "{}", 409);
+        prescriptionRequest(patient, "GET", path, null, 404);
+        assertEquals("[]", prescriptionRequest(patient, "GET", "patients/me/prescriptions", null, 200));
+        prescriptionRequest(doctor, "POST", path + "/items", "{}", 400);
+        var added = json.readTree(prescriptionRequest(doctor, "POST", path + "/items", ITEM, 201));
+        String item = path + "/items/" + added.get("items").get(0).get("id").asString();
+        prescriptionRequest(doctor, "PATCH", item, "{\"dosage\":\"Revised test amount\"}", 200);
+        prescriptionRequest(doctor, "POST", path + "/issue", null, 409);
+        visits.finish(doctor, visit, AppointmentStatus.COMPLETED);
+        prescriptionRequest(patient, "POST", path + "/issue", null, 404);
+        prescriptionRequest(doctor, "POST", path + "/issue", null, 200);
+        prescriptionRequest(doctor, "PATCH", item, ITEM, 409);
+        prescriptionRequest(doctor, "POST", path + "/items", ITEM, 409);
+        prescriptionRequest(doctor, "POST", path + "/issue", null, 409);
+        prescriptionRequest(other, "GET", path, null, 404);
+        var issued = json.readTree(prescriptionRequest(patient, "GET", path, null, 200));
+        assertEquals("ISSUED", issued.get("status").asString());
+        assertEquals("Revised test amount", issued.get("items").get(0).get("dosage").asString());
+        assertEquals(1, json.readTree(prescriptionRequest(patient, "GET", "patients/me/prescriptions", null, 200)).size());
+    }
+
+    @Test
+    void noEmptyPrescriptionOrUnverifiedAuthor() throws Exception {
+        var visit = currentVisit();
+        visits.finish(doctor, visit, AppointmentStatus.COMPLETED);
+        var draft = json.readTree(prescriptionRequest(doctor, "POST", "appointments/" + visit + "/prescriptions", null, 201));
+        String path = "prescriptions/" + draft.get("id").asString();
+        prescriptionRequest(doctor, "POST", path + "/issue", null, 409);
+        db.update("UPDATE doctor_profiles SET verification_status='REJECTED' WHERE user_id=?", doctor);
+        prescriptionRequest(doctor, "POST", path + "/items", ITEM, 403);
     }
 
     private UUID currentVisit() {

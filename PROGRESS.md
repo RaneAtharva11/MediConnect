@@ -1,6 +1,6 @@
 # MediConnect - Development Progress
 
-Last updated: 24 December 2026
+Last updated: 25 December 2026
 
 ## Current Phase
 
@@ -31,7 +31,7 @@ Phase 1 - Backend Foundation
 - [x] Batch 7: Authentication and JWT security
 - [x] Batch 8: Consultation sessions and notes (backend)
 - [x] Batch 9: Medical documents and private storage (local backend)
-- [ ] Batch 10: Prescriptions and prescription items
+- [x] Batch 10: Prescriptions and prescription items
 - [ ] Batch 11: Notifications
 - [ ] Batch 12: Complete remaining REST APIs
 - [ ] Batch 13: React frontend and API integration
@@ -101,6 +101,13 @@ Phase 1 - Backend Foundation
 - All 26 Maven tests passed against isolated PostgreSQL 18 with V1 through V9. AppointmentTests covers synthetic PNG upload and download, permissions, cancellation, fake PDF rejection and metadata rollback.
 - Live S3, preview rendering and valid PDF/JPEG uploads remain unverified. Production requires malware scanning, HTTPS, storage policy verification and recovery planning.
 
+### 25 December 2026 - Batch 10
+
+- V10__create_prescriptions.sql creates prescriptions and prescription_items. Added Prescription, PrescriptionItem, PrescriptionRepository, PrescriptionDtos, PrescriptionService and PrescriptionController.
+- The assigned verified doctor can draft during a confirmed slot or after completion. Issuance requires a completed appointment and at least one item. The API locks the record for edits and issuance and prevents changes after issue. Patients see only their issued records through GET /api/v1/patients/me/prescriptions or by ID.
+- AppointmentTests now covers the HTTP lifecycle, visibility, validation, partial edits, duplicate drafts, premature or empty issuance, verification and rejected post-issue edits. All 28 Maven tests passed on isolated PostgreSQL 18 with migrations V1 through V10.
+- VOID is reserved. Audited amendments, replacement and void workflows are pending. Concurrent prescription edits were not separately stress-tested.
+
 ## Next steps
 
-Configure a persistent storage key and verify V9 locally with synthetic data. Batch 10 covers prescriptions and prescription items after approval.
+Verify V10 locally with synthetic data. Batch 11 covers notifications after approval.
