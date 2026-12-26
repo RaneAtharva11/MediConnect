@@ -45,7 +45,8 @@ public class JwtService {
         var claims = JwtClaimsSet.builder().issuer(ISSUER).audience(List.of(AUDIENCE))
                 .subject(user.getId().toString()).id(UUID.randomUUID().toString())
                 .issuedAt(now).expiresAt(now.plus(lifetime))
-                .claim("ver", user.getTokenVersion()).build();
+                // UI routing hint only. The security filter still loads the current role from PostgreSQL.
+                .claim("role", user.getRole().name()).claim("ver", user.getTokenVersion()).build();
         var header = JwsHeader.with(MacAlgorithm.HS256).build();
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }

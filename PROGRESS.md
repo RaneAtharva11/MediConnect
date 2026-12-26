@@ -1,10 +1,10 @@
 # MediConnect - Development Progress
 
-Last updated: 25 December 2026
+Last updated: 26 December 2026
 
 ## Current Phase
 
-Phase 1 - Backend Foundation
+Phase 1 - React and WebRTC integrated locally
 
 ## Completed
 
@@ -34,7 +34,7 @@ Phase 1 - Backend Foundation
 - [x] Batch 10: Prescriptions and prescription items
 - [x] Batch 11: Notifications
 - [x] Batch 12: Remaining REST APIs and Postman workflow
-- [ ] Batch 13: React frontend and API integration
+- [x] Batch 13: React frontend, API integration and WebRTC consultations
 - [ ] Batch 14: Testing and deployment preparation
 
 ## Development History
@@ -122,6 +122,16 @@ Phase 1 - Backend Foundation
 - POSTMAN.md and postman/MediConnect.postman_collection.json cover 47 requests. WorkflowTests replays them over HTTP with synthetic verification and a simulated slot start. Reset tests use mocked mail. All 31 tests passed on isolated PostgreSQL 18 with V1 through V12. Collection scripts were checked separately with simulated Postman variables in Node.
 - Manual Postman UI execution, production doctor verification, live mail delivery, browser media and frontend integration remain unverified.
 
+### 26 December 2026 - Batch 13
+
+- Added the React and TypeScript client in frontend with Vite, React Router, TanStack Query, Tailwind CSS, Lucide icons and locally bundled DM Sans. Auth, Overview, Profile, Schedule, Visits, Documents and Prescriptions provide patient and doctor screens. The shared api.ts client uses the existing REST contracts. See frontend/README.md for local commands, routes and study notes.
+- Room.tsx and peer.ts handle camera and microphone permissions, WebRTC offer/answer, ICE, media controls, leave, rejoin and doctor-led completion. The doctor can save draft notes during a call, then finalize notes and issue a prescription after completion.
+- Added the Spring WebSocket starter, SignalingConfig and SignalingHandler for /ws/signaling. ConsultationService checks the appointment participant, join window and room ticket. SecurityConfig allows the upgrade and signaling authenticates the first message. JwtService adds a role hint for routing. The server checks both account and room access during the call. Media travels through WebRTC.
+- DocumentController, DocumentService, MedicalDocumentRepository, PrescriptionController, PrescriptionService and PrescriptionRepository support two additional doctor reads for a visit's documents and prescription. No schema changes. Flyway applied V1 through V12 to temporary PostgreSQL 18.
+- Verification passed with the production frontend build and 31 Maven tests. frontend/tests/local.ps1 and workflow.mjs exercised 55 distinct successful REST operations through two headless Chrome contexts. Coverage included registration, profiles, slot management, booking, both upload roles, PNG preview and download, notifications, notes, prescriptions, cancellation, non-video outcomes and password recovery through a loopback test inbox.
+- Chrome simulated camera and microphone tracks. Both peers received audio and video. The automated run checked invalid room-ticket rejection, controls, media cleanup on leave, rejoin and completion. Desktop and phone layouts were inspected. The tests ran against an isolated application and database.
+- Physical camera and microphone testing on separate devices, external STUN/TURN, HTTPS/WSS, live email, S3, manual Postman execution and production security review remain open. Signaling currently runs in one server process. Doctor verification remains external to the two-role portal.
+
 ## Next steps
 
-Run the local Postman workflow with synthetic data. Batch 13 covers the React frontend after approval.
+Batch 14 covers testing and deployment preparation after approval. Start with real-device calls on separate networks, including TURN fallback. Keep the local database settings and storage secrets out of Git.

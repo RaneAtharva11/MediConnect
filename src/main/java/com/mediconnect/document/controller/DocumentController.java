@@ -37,6 +37,11 @@ public class DocumentController {
         return service.list(UUID.fromString(actor.getName()));
     }
 
+    @GetMapping("/doctors/me/appointments/{id}/documents")
+    public List<DocumentInfo> shared(Principal actor, @PathVariable UUID id) {
+        return service.shared(UUID.fromString(actor.getName()), id);
+    }
+
     @GetMapping("/documents/{id}")
     public DocumentInfo metadata(Principal actor, @PathVariable UUID id) {
         return service.metadata(UUID.fromString(actor.getName()), id);

@@ -88,6 +88,28 @@ public class ConsultationService {
         return sessions.findByAppointment_Id(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
     }
 
+    public record Admission(String room, boolean doctor, Instant until) {}
+
+    public Admission authorizeSocket(UUID id, UUID user, String ticket) {
+        var visit = participant(id, user);
+        var until = checkWindow(visit);
+        var session = session(id);
+        if ((session.getStatus() != WAITING && session.getStatus() != ACTIVE)
+                || !tokens.allowsRoom(ticket, user, session.getRoomId())) {
+            throw new ResponseStatusException(FORBIDDEN);
+        }
+        return new Admission(session.getRoomId(), doctor(visit, user), until);
+    }
+
+    public ConsultationSession.Status socketStatus(UUID id, UUID user, String room) {
+        var visit = participant(id, user);
+        var session = session(id);
+        // Retrying a failed call rotates the room, even for the same appointment.
+        if (!session.getRoomId().equals(room)) return FAILED;
+        if (session.getStatus() == WAITING || session.getStatus() == ACTIVE) checkWindow(visit);
+        return session.getStatus();
+    }
+
     public Session connected(UUID id, UUID user, String token) {
         var visit = participant(id, user);
         checkWindow(visit);

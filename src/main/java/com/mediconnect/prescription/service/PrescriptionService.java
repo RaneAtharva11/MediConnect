@@ -82,6 +82,11 @@ public class PrescriptionService {
     }
 
     @Transactional(readOnly = true)
+    public java.util.Optional<View> forDoctor(UUID user, UUID visitId) {
+        return prescriptions.findByAppointment_IdAndAppointment_Slot_Doctor_User_Id(visitId, user).map(View::from);
+    }
+
+    @Transactional(readOnly = true)
     public View read(UUID user, UUID id) {
         var p = prescriptions.findById(id).orElseThrow();
         var visit = p.getAppointment();

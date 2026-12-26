@@ -42,6 +42,11 @@ public class PrescriptionController {
         return service.issue(UUID.fromString(actor.getName()), id);
     }
 
+    @GetMapping("/doctors/me/appointments/{id}/prescription")
+    public org.springframework.http.ResponseEntity<View> forDoctor(Principal actor, @PathVariable UUID id) {
+        return org.springframework.http.ResponseEntity.of(service.forDoctor(UUID.fromString(actor.getName()), id));
+    }
+
     @GetMapping("/prescriptions/{id}")
     public View read(Principal actor, @PathVariable UUID id) {
         return service.read(UUID.fromString(actor.getName()), id);

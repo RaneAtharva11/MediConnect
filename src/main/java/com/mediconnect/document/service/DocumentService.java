@@ -54,6 +54,16 @@ public class DocumentService {
     }
 
     @Transactional
+    public List<DocumentInfo> shared(UUID actor, UUID visitId) {
+        var visit = appointments.findByIdAndSlot_Doctor_User_Id(visitId, actor)
+                .filter(this::eligible)
+                .filter(a -> a.getSlot().getDoctor().getVerificationStatus() == VerificationStatus.VERIFIED)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+        return documents.findAllByAppointmentIdAndPatient_IdOrderByUploadedAtDesc(visitId, visit.getPatient().getId())
+                .stream().map(DocumentInfo::from).toList();
+    }
+
+    @Transactional
     public DocumentInfo upload(UUID actor, UUID patientId, UUID visitId, MedicalDocument.Type type,
                                MultipartFile file) {
         PatientProfile patient;

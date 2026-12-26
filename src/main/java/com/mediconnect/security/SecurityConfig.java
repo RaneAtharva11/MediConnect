@@ -28,6 +28,9 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+                        // Browsers cannot add an Authorization header to the upgrade.
+                        // The socket accepts only the two-token JOIN frame until authorized.
+                        .requestMatchers(HttpMethod.GET, "/ws/signaling").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/forgot-password",
                                 "/api/v1/auth/reset-password",
                                 "/api/v1/auth/register/patient", "/api/v1/auth/register/doctor").permitAll()

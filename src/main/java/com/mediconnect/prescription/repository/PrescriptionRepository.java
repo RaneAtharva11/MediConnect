@@ -10,6 +10,7 @@ public interface PrescriptionRepository extends Repository<Prescription, UUID> {
     Prescription save(Prescription prescription);
     boolean existsByAppointment_Id(UUID appointmentId);
     Optional<Prescription> findById(UUID id);
+    Optional<Prescription> findByAppointment_IdAndAppointment_Slot_Doctor_User_Id(UUID visitId, UUID doctorUserId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Prescription> findByIdAndAppointment_Slot_Doctor_User_Id(UUID id, UUID doctorUserId);
