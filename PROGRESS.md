@@ -33,7 +33,7 @@ Phase 1 - Backend Foundation
 - [x] Batch 9: Medical documents and private storage (local backend)
 - [x] Batch 10: Prescriptions and prescription items
 - [x] Batch 11: Notifications
-- [ ] Batch 12: Complete remaining REST APIs
+- [x] Batch 12: Remaining REST APIs and Postman workflow
 - [ ] Batch 13: React frontend and API integration
 - [ ] Batch 14: Testing and deployment preparation
 
@@ -115,6 +115,13 @@ Phase 1 - Backend Foundation
 - GET /api/v1/notifications?page=0&size=20 lists the signed-in user's newest messages first. GET /api/v1/notifications/unread-count returns the unread count. PATCH /api/v1/notifications/{id}/read preserves the first read time.
 - All 29 Maven tests passed against isolated PostgreSQL 18 with V1 through V11 applied. AppointmentTests covers ownership, pagination, read timestamps, rollback and the recipient rules. No historical backfill, email, SMS or live push.
 
+### 25 December 2026 - Batch 12
+
+- Added patient profiles and allergy management, doctor profile editing, specialty mapping, verified doctor discovery, slot management, appointment booking, participant history, cancellation, completion and no-show routes. Added ApiErrors for common validation, missing record and conflict responses.
+- Added PasswordRecovery using Spring Mail and single-use token digests. V12 seeds five specialties and adds reset fields to users without adding a table. SMTP and a trusted HTTPS reset page are needed for live delivery.
+- POSTMAN.md and postman/MediConnect.postman_collection.json cover 47 requests. WorkflowTests replays them over HTTP with synthetic verification and a simulated slot start. Reset tests use mocked mail. All 31 tests passed on isolated PostgreSQL 18 with V1 through V12. Collection scripts were checked separately with simulated Postman variables in Node.
+- Manual Postman UI execution, production doctor verification, live mail delivery, browser media and frontend integration remain unverified.
+
 ## Next steps
 
-Verify V11 locally. Batch 12 covers remaining REST APIs, including availability and booking, and a reusable Postman collection for end-to-end testing after approval.
+Run the local Postman workflow with synthetic data. Batch 13 covers the React frontend after approval.

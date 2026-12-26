@@ -2,6 +2,7 @@ package com.mediconnect.auth.controller;
 
 import com.mediconnect.auth.dto.AuthRequests.*;
 import com.mediconnect.auth.service.AuthService;
+import com.mediconnect.auth.service.PasswordRecovery;
 import com.mediconnect.user.entity.Role;
 import com.mediconnect.user.repository.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,7 +26,10 @@ public class AuthController {
     private final Map<String, Integer> attempts = new HashMap<>();
     private long window;
 
-    public AuthController(AuthService auth, UserRepository users) {
+    private final PasswordRecovery recovery;
+
+    public AuthController(AuthService auth, UserRepository users, PasswordRecovery recovery) {
+        this.recovery = recovery;
         this.auth = auth;
         this.users = users;
     }
@@ -56,6 +60,20 @@ public class AuthController {
         auth.register(body, Role.DOCTOR);
     }
 
+    @PostMapping("/auth/forgot-password")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void forgot(@Valid @RequestBody PasswordRecovery.Forgot body, HttpServletRequest request) {
+        checkLimit(request);
+        recovery.request(body.email());
+    }
+
+    @PostMapping("/auth/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reset(@Valid @RequestBody PasswordRecovery.Reset body, HttpServletRequest request) {
+        checkLimit(request);
+        recovery.reset(body);
+    }
+
     @PostMapping("/auth/login")
     public Map<String, String> login(@Valid @RequestBody Login body, HttpServletRequest request) {
         checkLimit(request);
@@ -70,7 +88,7 @@ public class AuthController {
 
     public record Account(UUID id, String fullName, String email, Role role) {}
 
-    @GetMapping({"/patients/me", "/doctors/me"})
+    @GetMapping("/doctors/me")
     public Account me(@AuthenticationPrincipal Jwt token) {
         var user = users.findById(UUID.fromString(token.getSubject())).orElseThrow();
         return new Account(user.getId(), user.getFullName(), user.getEmail(), user.getRole());

@@ -12,6 +12,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface DoctorSlotRepository extends JpaRepository<DoctorSlot, UUID> {
+    List<DoctorSlot> findByDoctor_User_IdOrderByStartAt(UUID userId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from DoctorSlot s where s.id = :id")
     Optional<DoctorSlot> lockForBooking(UUID id);

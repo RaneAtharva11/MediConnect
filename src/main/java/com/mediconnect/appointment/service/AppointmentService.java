@@ -3,6 +3,8 @@ package com.mediconnect.appointment.service;
 import com.mediconnect.appointment.entity.Appointment;
 import com.mediconnect.appointment.entity.AppointmentStatus;
 import com.mediconnect.appointment.repository.AppointmentRepository;
+import com.mediconnect.consultation.repository.ConsultationSessionRepository;
+import java.time.Instant;
 import com.mediconnect.doctor.entity.VerificationStatus;
 import com.mediconnect.doctor.repository.DoctorSlotRepository;
 import com.mediconnect.patient.repository.PatientProfileRepository;
@@ -22,9 +24,12 @@ public class AppointmentService {
     private final DoctorSlotRepository slots;
     private final AppointmentRepository appointments;
     private final NotificationService notifications;
+    private final ConsultationSessionRepository sessions;
 
     public AppointmentService(PatientProfileRepository patients, DoctorSlotRepository slots,
-                              AppointmentRepository appointments, NotificationService notifications) {
+                              AppointmentRepository appointments, NotificationService notifications,
+                              ConsultationSessionRepository sessions) {
+        this.sessions = sessions;
         this.notifications = notifications;
         this.patients = patients;
         this.slots = slots;
@@ -59,8 +64,33 @@ public class AppointmentService {
     }
 
     public void finish(UUID doctorUserId, UUID appointmentId, AppointmentStatus outcome) {
-        appointments.findByIdAndSlot_Doctor_User_Id(appointmentId, doctorUserId)
-                .orElseThrow().finish(outcome);
+        var visit = appointments.findByIdAndSlot_Doctor_User_Id(appointmentId, doctorUserId).orElseThrow();
+        if (visit.getSlot().getDoctor().getVerificationStatus() != VerificationStatus.VERIFIED
+                || sessions.findByAppointment_Id(appointmentId).isPresent()) {
+            throw new IllegalStateException("Use the consultation lifecycle for an existing session");
+        }
+        visit.finish(outcome);
+    }
+
+    public record Detail(UUID appointmentId, UUID patientId, UUID doctorId, UUID slotId,
+                         Instant startAt, Instant endAt, AppointmentStatus status, String reason,
+                         String cancellationReason, String patientName, String doctorName) {
+        static Detail from(Appointment visit) {
+            var slot = visit.getSlot();
+            return new Detail(visit.getId(), visit.getPatient().getId(), slot.getDoctor().getId(), slot.getId(),
+                    slot.getStartAt(), slot.getEndAt(), visit.getStatus(), visit.getReason(),
+                    visit.getCancellationReason(), visit.getPatient().getUser().getFullName(),
+                    slot.getDoctor().getUser().getFullName());
+        }
+    }
+
+    public Detail detail(UUID userId, UUID id) {
+        return Detail.from(appointments.lockForParticipant(id, userId).orElseThrow());
+    }
+
+    @Transactional(readOnly = true)
+    public List<Detail> history(UUID userId) {
+        return appointments.findForParticipant(userId).stream().map(Detail::from).toList();
     }
 
     @Transactional(readOnly = true)

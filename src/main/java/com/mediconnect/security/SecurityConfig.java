@@ -28,11 +28,14 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login",
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/forgot-password",
+                                "/api/v1/auth/reset-password",
                                 "/api/v1/auth/register/patient", "/api/v1/auth/register/doctor").permitAll()
                         .requestMatchers("/api/v1/patients/me/**").hasRole("PATIENT")
                         .requestMatchers(HttpMethod.POST, "/api/v1/patients/*/documents").hasRole("DOCTOR")
                         .requestMatchers("/api/v1/doctors/me/**").hasRole("DOCTOR")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/appointments", "/api/v1/appointments/*/cancel").hasRole("PATIENT")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/appointments/*/complete", "/api/v1/appointments/*/no-show").hasRole("DOCTOR")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(accounts::authenticate)))
                 .build();

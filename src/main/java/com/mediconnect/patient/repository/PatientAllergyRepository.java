@@ -10,6 +10,7 @@ import java.util.UUID;
 
 public interface PatientAllergyRepository
         extends JpaRepository<PatientAllergy, UUID> {
+    java.util.Optional<PatientAllergy> findByIdAndPatient_Id(UUID id, UUID patientId);
 
     List<PatientAllergy> findAllByPatient_IdOrderByCreatedAtDesc(
             UUID patientId

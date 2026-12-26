@@ -51,6 +51,19 @@ public class DoctorAvailabilityService {
         return slots.findBookable(doctorId, Instant.now());
     }
 
+    @Transactional(readOnly = true)
+    public List<DoctorSlot> own(UUID userId) {
+        return slots.findByDoctor_User_IdOrderByStartAt(userId);
+    }
+
+    public void remove(UUID userId, UUID slotId) {
+        var slot = slots.findByIdAndDoctor_User_Id(slotId, userId).orElseThrow();
+        requireFuture(slot);
+        if (slot.getStatus() == com.mediconnect.doctor.entity.SlotStatus.BOOKED
+                || appointments.existsBySlot_Id(slotId)) throw new IllegalStateException("Reserved slot");
+        slots.delete(slot);
+    }
+
     private void requireFuture(DoctorSlot slot) {
         if (!slot.getStartAt().isAfter(Instant.now())) {
             throw new IllegalArgumentException("Slot must start in the future");
